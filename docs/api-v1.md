@@ -210,7 +210,6 @@ interface CaseListItem {
   rent: number;
   defendantName: string; defendantPhone: string; defendantIdNo: string;   // 已遮罩
   imageUrls: string[];
-  authorDisplayName?: string;
   likeCount: number; commentCount: number;
   createdAt: string; updatedAt: string;   // ISO 8601
 }
@@ -225,7 +224,7 @@ interface LikeState { likeCount: number; liked: boolean }   // 未登入時 like
 
 ### `GET /v1/stats` — 首頁統計
 
-Data：`{ judgmentCount: number; caseCount: number; userCount: number }`
+Data：`{ judgmentCount: number; caseCount: number }`
 
 ### `GET /v1/health`、`GET /health`
 

@@ -9,6 +9,7 @@ import { bearer, createTestApp } from '../test/test-app';
 import { TokenService } from '../token/token.service';
 
 const PNG_BYTES = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+const AUTHOR_DISPLAY_NAME = '受害房東';
 
 describe('CaseController E2E', () => {
   let app: NestExpressApplication;
@@ -29,7 +30,7 @@ describe('CaseController E2E', () => {
 
   describe('GET /v1/cases', () => {
     it('should list cases newest first with masked defendant info and no poster PII', async () => {
-      const author = await createUser(dataSource, { displayName: '受害房東', email: 'secret@example.com' });
+      const author = await createUser(dataSource, { displayName: AUTHOR_DISPLAY_NAME, email: 'secret@example.com' });
       const older = await createCase(dataSource, { plaintiffId: author.uid, createdAt: new Date('2025-01-01T00:00:00Z') });
       const newer = await createCase(dataSource, {
         plaintiffId: author.uid,
@@ -53,11 +54,12 @@ describe('CaseController E2E', () => {
         defendantPhone: '09*****678',
         defendantIdNo: 'A1*****789',
         imageUrls: ['https://images-rental.s3.amazonaws.com/cases/a.jpg'],
-        authorDisplayName: '受害房東',
         likeCount: 1,
         commentCount: 1,
       });
+      expect(res.body.data.list[0]).not.toHaveProperty('authorDisplayName');
       const serialized = JSON.stringify(res.body);
+      expect(serialized).not.toContain(AUTHOR_DISPLAY_NAME);
       expect(serialized).not.toContain('secret@example.com');
       expect(serialized).not.toContain('35.78.212.43');
       expect(serialized).not.toContain(author.uid);
@@ -110,6 +112,22 @@ describe('CaseController E2E', () => {
         .expect(200);
       expect(phoneRes.body.data.list.map((item: { id: number }) => item.id)).toEqual([byPhone.id]);
     });
+
+    it('should not expose who posted the matched case', async () => {
+      const user = await createUser(dataSource);
+      const author = await createUser(dataSource, { displayName: AUTHOR_DISPLAY_NAME });
+      const item = await createCase(dataSource, { plaintiffId: author.uid, defendantName: '林惡客' });
+
+      const res = await request(app.getHttpServer())
+        .get('/v1/cases/search')
+        .set('Authorization', bearer(tokenService, user.uid))
+        .query({ keyword: '林惡客' })
+        .expect(200);
+
+      expect(res.body.data.list.map((found: { id: number }) => found.id)).toEqual([item.id]);
+      expect(res.body.data.list[0]).not.toHaveProperty('authorDisplayName');
+      expect(JSON.stringify(res.body)).not.toContain(AUTHOR_DISPLAY_NAME);
+    });
   });
 
   describe('GET /v1/cases/detail', () => {
@@ -119,6 +137,17 @@ describe('CaseController E2E', () => {
       const res = await request(app.getHttpServer()).get('/v1/cases/detail').query({ id: item.id }).expect(200);
 
       expect(res.body.data).toMatchObject({ id: item.id, title: '押金不還', defendantName: '王*明' });
+    });
+
+    it('should not expose who posted the case', async () => {
+      const author = await createUser(dataSource, { displayName: AUTHOR_DISPLAY_NAME });
+      const item = await createCase(dataSource, { plaintiffId: author.uid });
+
+      const res = await request(app.getHttpServer()).get('/v1/cases/detail').query({ id: item.id }).expect(200);
+
+      expect(res.body.data).toMatchObject({ id: item.id });
+      expect(res.body.data).not.toHaveProperty('authorDisplayName');
+      expect(JSON.stringify(res.body)).not.toContain(AUTHOR_DISPLAY_NAME);
     });
 
     it('should return code 20400 when case does not exist', async () => {

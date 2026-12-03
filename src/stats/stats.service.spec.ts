@@ -18,12 +18,11 @@ describe('StatsService / HealthService', () => {
     healthService = moduleRef.get(HealthService);
   });
 
-  it('should aggregate counts', async () => {
+  it('should aggregate judgment and case counts without a member count', async () => {
     databaseService.judgmentRepository.count.mockResolvedValue(10);
     databaseService.caseRepository.count.mockResolvedValue(2);
-    databaseService.userRepository.count.mockResolvedValue(5);
 
-    await expect(statsService.getStats()).resolves.toEqual({ judgmentCount: 10, caseCount: 2, userCount: 5 });
+    await expect(statsService.getStats()).resolves.toStrictEqual({ judgmentCount: 10, caseCount: 2 });
   });
 
   it('should wrap database failures in DatabaseUnavailableError', async () => {

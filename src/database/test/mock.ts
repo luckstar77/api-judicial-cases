@@ -13,7 +13,6 @@ export function createMockDatabaseService() {
       insertRegisteredUser: jest.fn(),
       updateProfile: jest.fn(),
       updatePasswordHash: jest.fn(),
-      count: jest.fn(),
     },
     judgmentRepository: {
       searchByName: jest.fn(),

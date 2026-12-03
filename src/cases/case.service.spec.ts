@@ -19,7 +19,6 @@ describe('CaseService', () => {
     defendantPhone: '0912345678',
     defendantIdNo: 'A123456789',
     imageUrls: [],
-    authorDisplayName: '房東',
     likeCount: 0,
     commentCount: 0,
     createdAt: new Date(),

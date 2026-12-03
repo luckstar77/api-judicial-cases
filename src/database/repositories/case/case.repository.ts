@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
-import { Case, CaseComment, CaseLike, User } from '../../entities';
+import { Case, CaseComment, CaseLike } from '../../entities';
 import { CaseListFilterVO, CaseListItemVO, CaseSearchFilterVO, CreateCaseInput } from '../interfaces/case.interface';
 import { CreatedVO, PagedVO } from '../interfaces/common.interface';
 import { optionalString, RawRow, requiredNumber, requiredString, toDate, toStringArray } from '../row.util';
@@ -20,7 +20,6 @@ const LIST_COLUMNS: [string, string][] = [
   ['c.imageUrls', 'imageUrls'],
   ['c.createdAt', 'createdAt'],
   ['c.updatedAt', 'updatedAt'],
-  ['u.displayName', 'authorDisplayName'],
 ];
 
 @Injectable()
@@ -97,10 +96,7 @@ export class CaseRepository {
 
   private withListColumns(query: SelectQueryBuilder<Case>): SelectQueryBuilder<Case> {
     const [first, ...rest] = LIST_COLUMNS;
-    const selected = rest.reduce(
-      (qb, [path, alias]) => qb.addSelect(path, alias),
-      query.leftJoin(User, 'u', 'u.uid = c.plaintiffId').select(first[0], first[1]),
-    );
+    const selected = rest.reduce((qb, [path, alias]) => qb.addSelect(path, alias), query.select(first[0], first[1]));
     return selected
       .addSelect((sub) => sub.select('COUNT(*)').from(CaseLike, 'cl').where('cl.caseId = c.id'), 'likeCount')
       .addSelect((sub) => sub.select('COUNT(*)').from(CaseComment, 'cc').where('cc.caseId = c.id'), 'commentCount');
@@ -118,7 +114,6 @@ export class CaseRepository {
       defendantPhone: optionalString(row.defendantPhone),
       defendantIdNo: optionalString(row.defendantIdNo),
       imageUrls: toStringArray(row.imageUrls),
-      authorDisplayName: optionalString(row.authorDisplayName),
       likeCount: requiredNumber(row.likeCount),
       commentCount: requiredNumber(row.commentCount),
       createdAt: toDate(row.createdAt),

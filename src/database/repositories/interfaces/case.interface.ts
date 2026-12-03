@@ -11,7 +11,6 @@ export interface CaseListItemVO {
   defendantPhone?: string;
   defendantIdNo?: string;
   imageUrls: string[];
-  authorDisplayName?: string;
   likeCount: number;
   commentCount: number;
   createdAt: Date;

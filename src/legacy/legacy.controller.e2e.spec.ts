@@ -118,6 +118,8 @@ describe('LegacyController E2E', () => {
       expect(list.body[0]).not.toHaveProperty('email');
       expect(list.body[0]).not.toHaveProperty('ip');
       expect(list.body[0]).not.toHaveProperty('plaintiffId');
+      expect(list.body[0]).not.toHaveProperty('displayName');
+      expect(list.body[0]).not.toHaveProperty('authorDisplayName');
 
       const pages = await request(app.getHttpServer()).get('/case/pages').query({ pageSize: 2 }).expect(200);
       expect(pages.body).toEqual({ totalPages: 2 });
@@ -135,6 +137,8 @@ describe('LegacyController E2E', () => {
       const res = await request(app.getHttpServer()).get(`/case/${item.id}`).expect(200);
 
       expect(res.body).toMatchObject({ id: item.id, likeCount: 1, comments: [{ content: '好慘', displayName: '丙' }] });
+      expect(res.body).not.toHaveProperty('displayName');
+      expect(res.body).not.toHaveProperty('authorDisplayName');
       expect(await dataSource.getRepository(CaseComment).count()).toBe(1);
       const status = await request(app.getHttpServer()).get(`/case/${item.id}/like/status`).set('Authorization', auth).expect(200);
       expect(status.body).toEqual({ liked: true });
@@ -142,6 +146,21 @@ describe('LegacyController E2E', () => {
 
     it('GET /case/search/:search should require login', async () => {
       await request(app.getHttpServer()).get('/case/search/王小明').expect(401);
+    });
+
+    it('GET /case/search/:search should return matched cases without who posted them', async () => {
+      const user = await createUser(dataSource);
+      const author = await createUser(dataSource, { displayName: '受害房東' });
+      const item = await createCase(dataSource, { plaintiffId: author.uid, defendantName: '林惡客' });
+
+      const res = await request(app.getHttpServer())
+        .get(`/case/search/${encodeURIComponent('林惡客')}`)
+        .set('Authorization', bearer(tokenService, user.uid))
+        .expect(200);
+
+      expect(res.body.map((found: { id: number }) => found.id)).toEqual([item.id]);
+      expect(res.body[0]).not.toHaveProperty('displayName');
+      expect(JSON.stringify(res.body)).not.toContain('受害房東');
     });
 
     it('POST /case should create a case', async () => {
