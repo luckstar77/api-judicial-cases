@@ -90,10 +90,6 @@ export class UserRepository {
     await this.repository.createQueryBuilder().update(User).set({ password: passwordHash }).where('uid = :uid', { uid }).execute();
   }
 
-  count(): Promise<number> {
-    return this.repository.count();
-  }
-
   private toRegistrationValues(input: RegisterUserInput): QueryDeepPartialEntity<User> {
     return {
       uid: input.uid,

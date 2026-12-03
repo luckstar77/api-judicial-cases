@@ -59,10 +59,10 @@ describe('LegacyService', () => {
     expect(mockCaseService.countPages).toHaveBeenCalledWith(50);
   });
 
-  it('should expose the author display name as displayName', async () => {
-    mockCaseService.search.mockResolvedValue({ list: [{ id: 1, authorDisplayName: '房東' }], meta: {} });
+  it('should pass searched cases through unchanged, without adding a display name', async () => {
+    mockCaseService.search.mockResolvedValue({ list: [{ id: 1, title: '欠租' }], meta: {} });
 
-    await expect(service.searchCases('王小明')).resolves.toEqual([{ id: 1, authorDisplayName: '房東', displayName: '房東' }]);
+    await expect(service.searchCases('王小明')).resolves.toStrictEqual([{ id: 1, title: '欠租' }]);
   });
 
   it('should list judgment comments newest first with filesetId', async () => {

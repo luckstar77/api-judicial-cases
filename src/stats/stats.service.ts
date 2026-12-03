@@ -7,11 +7,7 @@ export class StatsService {
   constructor(private readonly databaseService: DatabaseService) {}
 
   async getStats(): Promise<StatsResponse> {
-    const [judgmentCount, caseCount, userCount] = await Promise.all([
-      this.databaseService.judgmentRepository.count(),
-      this.databaseService.caseRepository.count(),
-      this.databaseService.userRepository.count(),
-    ]);
-    return { judgmentCount, caseCount, userCount };
+    const [judgmentCount, caseCount] = await Promise.all([this.databaseService.judgmentRepository.count(), this.databaseService.caseRepository.count()]);
+    return { judgmentCount, caseCount };
   }
 }

@@ -22,7 +22,7 @@ describe('StatsController / HealthController E2E', () => {
   });
 
   describe('GET /v1/stats', () => {
-    it('should return judgment, case and user counts', async () => {
+    it('should return judgment and case counts without the member count even when users exist', async () => {
       await createJudgment(dataSource, { id: 'S1' });
       await createJudgment(dataSource, { id: 'S2' });
       await createCase(dataSource);
@@ -30,7 +30,8 @@ describe('StatsController / HealthController E2E', () => {
 
       const res = await request(app.getHttpServer()).get('/v1/stats').expect(200);
 
-      expect(res.body).toEqual({ status: 'ok', code: 20000, data: { judgmentCount: 2, caseCount: 1, userCount: 2 } });
+      expect(res.body).toEqual({ status: 'ok', code: 20000, data: { judgmentCount: 2, caseCount: 1 } });
+      expect(res.body.data).not.toHaveProperty('userCount');
     });
   });
 

@@ -24,9 +24,8 @@ import {
   LegacyUserWithToken,
 } from './dtos/legacy.dto';
 
-export interface LegacyCase extends CaseListItemResponse {
-  displayName?: string;
-}
+/** 案例本身沿用新版格式（不含回報者暱稱） */
+export type LegacyCase = CaseListItemResponse;
 
 export interface LegacyCaseDetail extends LegacyCase {
   comments: LegacyCaseComment[];
@@ -93,7 +92,7 @@ export class LegacyService {
   async listCases(page: number, pageSize: number): Promise<LegacyCase[]> {
     const limit = Math.min(pageSize, LEGACY_MAX_PAGE_SIZE);
     const { list } = await this.caseService.list({ page, limit });
-    return list.map(toLegacyCase);
+    return list;
   }
 
   countCasePages(pageSize: number): Promise<number> {
@@ -102,12 +101,12 @@ export class LegacyService {
 
   async searchCases(keyword: string): Promise<LegacyCase[]> {
     const { list } = await this.caseService.search({ keyword, page: 1, limit: LEGACY_MAX_PAGE_SIZE });
-    return list.map(toLegacyCase);
+    return list;
   }
 
   async getCaseDetail(id: number): Promise<LegacyCaseDetail> {
     const [detail, comments] = await Promise.all([this.caseService.getDetail(id), this.caseCommentService.list(id, 'ASC')]);
-    return { ...toLegacyCase(detail), comments: comments.map((comment) => ({ ...toLegacyComment(comment), caseId: id })) };
+    return { ...detail, comments: comments.map((comment) => ({ ...toLegacyComment(comment), caseId: id })) };
   }
 
   async createCase(userId: string, ip: string, body: CreateCaseBody, images: UploadableFile[]): Promise<{ id: number }> {
@@ -155,10 +154,6 @@ export class LegacyService {
 
 function toLegacyComment(comment: CommentResponse): LegacyComment {
   return { id: comment.id, content: comment.content, displayName: comment.authorDisplayName, createdAt: comment.createdAt };
-}
-
-function toLegacyCase(item: CaseListItemResponse): LegacyCase {
-  return { ...item, displayName: item.authorDisplayName };
 }
 
 /** 舊前端會讀自己的 ip，因此只有本人資料保留 ip */

@@ -191,9 +191,6 @@ export class CaseListItemResponse {
   @ApiProperty({ type: [String], description: '證據照片' })
   imageUrls: string[];
 
-  @ApiPropertyOptional({ description: '回報者暱稱' })
-  authorDisplayName?: string;
-
   @ApiProperty({ description: '按讚數' })
   likeCount: number;
 
