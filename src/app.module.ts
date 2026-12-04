@@ -7,6 +7,7 @@ import { CaseModule } from './cases/case.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { EnvironmentVariables, validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
+import { GeoHazardModule } from './geo-hazard/geo-hazard.module';
 import { HealthModule } from './health/health.module';
 import { JudgmentModule } from './judgment/judgment.module';
 import { LegacyModule } from './legacy/legacy.module';
@@ -30,6 +31,7 @@ const THROTTLE_WINDOW_MS = 60_000;
     JudgmentModule,
     CaseModule,
     StatsModule,
+    GeoHazardModule,
     HealthModule,
     LegacyModule,
   ],

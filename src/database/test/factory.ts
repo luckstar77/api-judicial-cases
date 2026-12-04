@@ -1,7 +1,8 @@
 import { faker } from '@faker-js/faker';
 import { createHash } from 'crypto';
 import { DataSource } from 'typeorm';
-import { Case, CaseComment, CaseLike, Judgment, JudgmentComment, JudgmentLike, User } from '../entities';
+import { ActiveFault, Case, CaseComment, CaseLike, GeoHazardDataset, Judgment, JudgmentComment, JudgmentLike, LiquefactionZone, User } from '../entities';
+import { ActiveFaultCategory, ActiveFaultCertainty, GeoHazardDatasetCode, LiquefactionLevel } from '../repositories/interfaces/geo-hazard.interface';
 import { hashPassword } from '../../common/utils/password.util';
 
 /** E2E 專用：在測試資料庫建立真實資料 */
@@ -107,4 +108,70 @@ export async function createJudgmentLike(
 ): Promise<JudgmentLike> {
   const repository = dataSource.getRepository(JudgmentLike);
   return repository.save(repository.create(overrides));
+}
+
+const SHA256_HEX_LENGTH = 64;
+
+/** 圖資的同步狀態；預設是「剛同步成功」 */
+export async function createGeoHazardDataset(
+  dataSource: DataSource,
+  overrides: Partial<GeoHazardDataset> & { code: GeoHazardDatasetCode },
+): Promise<GeoHazardDataset> {
+  const repository = dataSource.getRepository(GeoHazardDataset);
+  const syncedAt = new Date();
+  syncedAt.setMilliseconds(0);
+  return repository.save(
+    repository.create({
+      version: 'test-version',
+      contentHash: faker.string.hexadecimal({ length: SHA256_HEX_LENGTH, prefix: '', casing: 'lower' }),
+      sourceUrl: 'https://example.test/source',
+      featureCount: 1,
+      checkedAt: syncedAt,
+      dataChangedAt: syncedAt,
+      attemptedAt: syncedAt,
+      ...overrides,
+    }),
+  );
+}
+
+/** 預設是臺北市信義區附近 0.1 度見方的高潛勢區 */
+export async function createLiquefactionZone(dataSource: DataSource, overrides: Partial<LiquefactionZone> = {}): Promise<LiquefactionZone> {
+  const repository = dataSource.getRepository(LiquefactionZone);
+  return repository.save(
+    repository.create({
+      level: LiquefactionLevel.HIGH,
+      surveyYear: '2026',
+      polygons: [
+        [
+          [
+            [121.5, 25.0],
+            [121.6, 25.0],
+            [121.6, 25.1],
+            [121.5, 25.1],
+            [121.5, 25.0],
+          ],
+        ],
+      ],
+      ...overrides,
+    }),
+  );
+}
+
+/** 預設是沿北緯 25 度的東西向斷層跡 */
+export async function createActiveFault(dataSource: DataSource, overrides: Partial<ActiveFault> = {}): Promise<ActiveFault> {
+  const repository = dataSource.getRepository(ActiveFault);
+  return repository.save(
+    repository.create({
+      name: `${faker.location.city()}斷層`,
+      category: ActiveFaultCategory.FIRST,
+      certainty: ActiveFaultCertainty.OBSERVED,
+      lineStrings: [
+        [
+          [121.5, 25.0],
+          [121.6, 25.0],
+        ],
+      ],
+      ...overrides,
+    }),
+  );
 }

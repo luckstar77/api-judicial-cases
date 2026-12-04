@@ -28,6 +28,16 @@ export function createMockDatabaseService() {
     caseRepository: { findPage: jest.fn(), searchPage: jest.fn(), findById: jest.fn(), existsById: jest.fn(), create: jest.fn(), count: jest.fn() },
     caseCommentRepository: { findByCaseId: jest.fn(), findById: jest.fn(), create: jest.fn() },
     caseLikeRepository: { countByCaseId: jest.fn(), exists: jest.fn(), toggle: jest.fn() },
+    geoHazardRepository: {
+      findDatasets: jest.fn(),
+      findDataset: jest.fn(),
+      loadLiquefactionZones: jest.fn(),
+      loadActiveFaults: jest.fn(),
+      replaceLiquefactionZones: jest.fn(),
+      replaceActiveFaults: jest.fn(),
+      markChecked: jest.fn(),
+      markFailed: jest.fn(),
+    },
   };
 }
 

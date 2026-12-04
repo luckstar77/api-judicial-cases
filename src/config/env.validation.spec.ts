@@ -20,4 +20,21 @@ describe('validateEnv', () => {
   it('should reject an unknown NODE_ENV', () => {
     expect(() => validateEnv({ ...required, NODE_ENV: 'staging' })).toThrow(/Invalid environment variables/);
   });
+
+  describe('GEO_HAZARD_SYNC_ENABLED', () => {
+    it('should default to enabled', () => {
+      expect(validateEnv(required).GEO_HAZARD_SYNC_ENABLED).toBe(true);
+      expect(validateEnv({ ...required, GEO_HAZARD_SYNC_ENABLED: '' }).GEO_HAZARD_SYNC_ENABLED).toBe(true);
+    });
+
+    it('should parse true and false', () => {
+      expect(validateEnv({ ...required, GEO_HAZARD_SYNC_ENABLED: 'false' }).GEO_HAZARD_SYNC_ENABLED).toBe(false);
+      expect(validateEnv({ ...required, GEO_HAZARD_SYNC_ENABLED: 'true' }).GEO_HAZARD_SYNC_ENABLED).toBe(true);
+    });
+
+    it('should reject anything else instead of guessing', () => {
+      expect(() => validateEnv({ ...required, GEO_HAZARD_SYNC_ENABLED: '0' })).toThrow(/Invalid environment variables/);
+      expect(() => validateEnv({ ...required, GEO_HAZARD_SYNC_ENABLED: 'no' })).toThrow(/Invalid environment variables/);
+    });
+  });
 });

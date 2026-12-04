@@ -1,5 +1,5 @@
-import { plainToInstance, Type } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
+import { plainToInstance, Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
 
 export const NODE_ENVIRONMENTS = ['development', 'production', 'test'] as const;
 export type NodeEnvironment = (typeof NODE_ENVIRONMENTS)[number];
@@ -10,6 +10,10 @@ const MAX_PORT = 65535;
 /** 每個 IP 每分鐘；同一個電信 NAT 後面可能有很多使用者，不宜太低 */
 const DEFAULT_THROTTLE_LIMIT = 300;
 const DEFAULT_AUTH_THROTTLE_LIMIT = 10;
+const BOOLEAN_BY_TEXT = new Map<unknown, boolean>([
+  ['true', true],
+  ['false', false],
+]);
 
 /** 所有環境變數集中在這裡驗證；缺少必要設定時應用程式直接啟動失敗 */
 export class EnvironmentVariables {
@@ -78,6 +82,11 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1)
   AUTH_THROTTLE_LIMIT: number = DEFAULT_AUTH_THROTTLE_LIMIT;
+
+  /** 是否自動向官方同步土壤液化潛勢與活動斷層圖資；只接受 true / false */
+  @Transform(({ value }: { value: unknown }) => BOOLEAN_BY_TEXT.get(value) ?? value)
+  @IsBoolean()
+  GEO_HAZARD_SYNC_ENABLED: boolean = true;
 
   @IsOptional()
   @IsString()

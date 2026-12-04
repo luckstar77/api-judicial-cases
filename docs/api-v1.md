@@ -25,7 +25,7 @@ Swagger UI：`/apidocs`
 | code  | HTTP | 意義 |
 |-------|------|------|
 | 20000 | 200 / 201 | 成功 |
-| 20400 | 200 | 查無資料（例如 detail 找不到 id） |
+| 20400 | 200 | 查無資料（例如 detail 找不到 id、圖資尚未完成首次同步） |
 | 40000 | 200 | 參數驗證失敗 |
 | 40100 | 401 | 未登入或 token 無效 / 過期 |
 | 40101 | 200 | 手機或密碼錯誤（含改密碼時目前密碼錯誤） |
@@ -217,6 +217,98 @@ type CaseDetail = CaseListItem;
 interface Comment { id: number; content: string; authorDisplayName?: string; ipMasked?: string; createdAt: string }
 interface LikeState { likeCount: number; liked: boolean }   // 未登入時 liked = false
 ```
+
+---
+
+## 地質風險（geo_hazards）
+
+以 WGS84 座標查詢。圖資為經濟部地質調查及礦業管理中心的開放資料，由伺服器自動同步
+（土壤液化潛勢每 30 天、活動斷層每 365 天向官方確認一次）。結果僅供參考，顯示時請一併呈現 `dataset.notice` 與資料來源。
+
+共用參數：`lat`（緯度，20～27）、`lng`（經度，116～124）；超出範圍或不是數字回 `40000`。
+圖資尚未完成首次同步時回 `20400`。
+
+### `GET /v1/geo_hazards/liquefaction?lat=&lng=` — 土壤液化潛勢
+
+```ts
+interface LiquefactionResult {
+  level: 'high' | 'medium' | 'low' | 'unsurveyed';   // unsurveyed：不在官方調查範圍內（山區、臺地、海埔新生地等）
+  label: string;         // 高潛勢 / 中潛勢 / 低潛勢 / 未調查區
+  description: string;   // 等級說明
+  surveyYear?: string;   // 這個位置的圖資年份（例：'2026'）；未調查區沒有
+  dataset: GeoHazardDataset;
+}
+```
+
+### `GET /v1/geo_hazards/active_faults?lat=&lng=&radiusKm=` — 鄰近活動斷層
+
+`radiusKm`：列出這個半徑內的斷層，預設 10，最大 100。
+
+```ts
+interface ActiveFaultsResult {
+  nearest?: ActiveFaultDistance;      // 最近的活動斷層，不受 radiusKm 限制
+  isWithinFaultZone: boolean;         // 距斷層跡 faultZoneHalfWidthMeters 公尺內（估算，非公告的地質敏感區）
+  faultZoneHalfWidthMeters: number;   // 150
+  radiusKm: number;
+  nearbyFaults: ActiveFaultDistance[];   // 半徑內的斷層，由近到遠；每條斷層一筆
+  dataset: GeoHazardDataset;
+}
+interface ActiveFaultDistance {
+  name: string;                           // 例：山腳斷層
+  category: 'first' | 'second';           // 第一類：一萬年內曾活動；第二類：十萬年內曾活動
+  categoryLabel: string;                  // 第一類 / 第二類
+  certainty: 'observed' | 'inferred';     // 最近一段斷層跡的確定程度
+  certaintyLabel: string;                 // 觀察 / 推測或隱伏
+  distanceMeters: number;                 // 到斷層跡的最短距離（整數公尺，估算值）
+}
+```
+
+### `GET /v1/geo_hazards/active_fault_traces` — 全部活動斷層跡（地圖畫線用）
+
+沒有參數。回傳全臺的斷層跡，內容只在圖資換新時改變，前端可長時間快取。
+
+```ts
+interface ActiveFaultTraceList {
+  list: ActiveFaultTrace[];   // 同一條斷層依「分類＋確定程度」各一筆，依名稱排序
+  dataset: GeoHazardDataset;
+}
+interface ActiveFaultTrace {
+  name: string;                         // 例：山腳斷層
+  category: 'first' | 'second';
+  categoryLabel: string;                // 第一類 / 第二類
+  certainty: 'observed' | 'inferred';   // 這幾段斷層跡的確定程度
+  certaintyLabel: string;               // 觀察 / 推測或隱伏
+  lines: [number, number][][];          // 多條折線，每個點是 [經度, 緯度]（WGS84，小數 5 位）
+}
+```
+
+### `GET /v1/geo_hazards/datasets` — 圖資來源與更新狀態
+
+Data：`{ list: GeoHazardDataset[] }`（固定兩筆：`liquefaction`、`active_fault`）
+
+```ts
+interface GeoHazardDataset {
+  code: 'liquefaction' | 'active_fault';
+  name: string;              // 土壤液化潛勢圖 / 臺灣活動斷層分布圖
+  provider: string;          // 經濟部地質調查及礦業管理中心
+  license: string;           // 政府資料開放授權條款－第1版
+  referenceUrl: string;      // 官方查詢網站
+  notice: string;            // 使用限制，顯示結果時請一併呈現
+  version?: string;          // 官方圖資版本標記（例：Soil_cgs_2026/Soil_20260921）
+  featureCount: number;
+  checkedAt?: string;        // 最近一次成功向官方確認的時間
+  dataChangedAt?: string;    // 最近一次圖資內容變動的時間
+  nextCheckAt?: string;      // 預計下次確認的時間
+  checkIntervalDays: number; // 30 / 365
+  isAvailable: boolean;      // 是否已可查詢
+  isLastSyncFailed: boolean; // 最近一次同步是否失敗（失敗時沿用原有圖資）
+  tileUrlTemplate?: string;  // 官方圖磚網址樣板，只有 liquefaction 在可查詢時提供（見下）
+}
+```
+
+`tileUrlTemplate`：官方土壤液化潛勢圖的圖磚（XYZ、Web Mercator、256px、透明底 PNG），形如
+`https://…/MapServer/tile/{z}/{y}/{x}`，可直接疊在地圖上（原生圖磚到 z=18）。官方改版時網址會變，
+伺服器同步後會回傳新的網址，前端請勿寫死；沒有這個欄位時不顯示圖層即可，座標查詢不受影響。
 
 ---
 

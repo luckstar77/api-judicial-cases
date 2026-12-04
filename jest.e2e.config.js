@@ -8,6 +8,6 @@ module.exports = {
   setupFiles: ['<rootDir>/database/test/setup-env.ts'],
   testTimeout: 30000,
   clearMocks: true,
-  collectCoverageFrom: ['**/*.ts', '!**/*.spec.ts', '!**/test/**', '!main.ts', '!database/migrations/**', '!database/data-source.ts'],
+  collectCoverageFrom: ['**/*.ts', '!**/*.spec.ts', '!**/test/**', '!main.ts', '!scripts/**', '!database/migrations/**', '!database/data-source.ts'],
   coverageDirectory: '../coverage',
 };

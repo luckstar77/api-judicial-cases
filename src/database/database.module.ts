@@ -7,6 +7,7 @@ import { ENTITIES } from './entities';
 import { CaseCommentRepository } from './repositories/case-comment/case-comment.repository';
 import { CaseLikeRepository } from './repositories/case-like/case-like.repository';
 import { CaseRepository } from './repositories/case/case.repository';
+import { GeoHazardRepository } from './repositories/geo-hazard/geo-hazard.repository';
 import { JudgmentCommentRepository } from './repositories/judgment-comment/judgment-comment.repository';
 import { JudgmentLikeRepository } from './repositories/judgment-like/judgment-like.repository';
 import { JudgmentRepository } from './repositories/judgment/judgment.repository';
@@ -21,6 +22,7 @@ const REPOSITORIES = [
   CaseRepository,
   CaseCommentRepository,
   CaseLikeRepository,
+  GeoHazardRepository,
 ];
 
 @Module({
