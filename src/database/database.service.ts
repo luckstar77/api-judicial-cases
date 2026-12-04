@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { CaseCommentRepository } from './repositories/case-comment/case-comment.repository';
 import { CaseLikeRepository } from './repositories/case-like/case-like.repository';
 import { CaseRepository } from './repositories/case/case.repository';
+import { GeoHazardRepository } from './repositories/geo-hazard/geo-hazard.repository';
 import { JudgmentCommentRepository } from './repositories/judgment-comment/judgment-comment.repository';
 import { JudgmentLikeRepository } from './repositories/judgment-like/judgment-like.repository';
 import { JudgmentRepository } from './repositories/judgment/judgment.repository';
@@ -20,6 +21,7 @@ export class DatabaseService {
     readonly caseRepository: CaseRepository,
     readonly caseCommentRepository: CaseCommentRepository,
     readonly caseLikeRepository: CaseLikeRepository,
+    readonly geoHazardRepository: GeoHazardRepository,
   ) {}
 
   async ping(): Promise<void> {

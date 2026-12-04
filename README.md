@@ -32,12 +32,14 @@ src/
 ├── judgment/        判決搜尋、詳情、高風險名單、縣市統計、判決留言 / 按讚
 ├── cases/           網友回報案例、圖片上傳、案例留言 / 按讚
 ├── stats/           首頁統計
+├── geo-hazard/      土壤液化潛勢、活動斷層：座標查詢、地圖用的斷層跡與圖磚網址、官方圖資自動同步（/v1/geo_hazards/*）
 ├── health/          /v1/health、/health
 ├── legacy/          舊前端使用的未加版號路徑（deprecated，回應格式維持原樣）
 ├── common/          回應格式、錯誤碼、例外 filter、guard、decorator、工具函式
 ├── config/          環境變數驗證（啟動時缺少必要設定會直接失敗）
 ├── database/        entities、repositories、migrations、DatabaseService、測試 factory
 ├── firebase/ storage/ token/   外部服務包裝
+├── scripts/         手動維運指令（sync-geo-hazards）
 ├── app.module.ts / app.setup.ts / main.ts
 ```
 
@@ -70,6 +72,35 @@ src/
 | `1764100000002-add-search-indexes` | 判決原告 / 被告 / 縣市租金 / 日期、案例對象欄位、手機索引 |
 | `1764100000003-widen-user-ip` | `users.ip` 加寬到 45 字元（IPv6） |
 | `1764100000004-add-user-token-version` | `users.tokenVersion`（改密碼時遞增，讓舊 token 失效） |
+| `1764100000005-create-geo-hazard-tables` | 土壤液化潛勢 / 活動斷層圖資：`geo_hazard_dataset`、`liquefaction_zone`、`active_fault`（依 Cedars 新表規範） |
+
+### 土壤液化潛勢與活動斷層（`src/geo-hazard/`）
+
+以座標查詢「土壤液化潛勢等級」與「最近的活動斷層與距離」，圖資是官方開放資料的副本，由 API 行程自動向官方同步。
+
+| 圖資 | 官方來源 | 確認頻率 | 判斷有無更新的方式 |
+|------|----------|----------|--------------------|
+| 土壤液化潛勢圖 | 經濟部地質調查及礦業管理中心「土壤液化潛勢查詢系統」公告的介接網址 `https://liquefaction.gsmma.gov.tw/wmts/`，從中解析出目前生效的 ArcGIS 圖資服務 | 每 30 天 | 下載後比對內容雜湊（SHA-256），有變才整批換新 |
+| 臺灣活動斷層分布圖 | 地質雲 `https://www.geologycloud.tw/api/v1/zh-tw/ActiveFault?all=true` | 每 365 天 | 帶 ETag 詢問，官方回 304 就不下載 |
+
+- **頻率的依據**：這兩份圖資都很少變動，以月、年為單位確認就夠。土壤液化潛勢圖正在分階段改版（115 年 9 月北部六縣市，
+  其餘縣市預定 116～118 年分兩階段），每月確認一次，改版後最慢一個月內跟上，一次約 4MB。活動斷層分布圖數年才改版一次
+  （2010、2012、2021），每年確認一次，沒變動時只是一個 304 回應。官方公告改版時想立刻更新，執行下面的手動同步即可。
+  要調整頻率，改 `src/geo-hazard/geo-hazard.constants.ts` 的 `checkIntervalMs`。
+- **排程**：`GeoHazardSchedulerService` 每小時檢查哪些圖資到期（啟動後 30 秒先檢查一次），到期與否看資料庫記錄的上次確認時間，
+  所以重新部署、重啟都不會打亂週期，也不需要設定 crontab。第一次部署後會自動完成首次匯入。同步失敗時 6 小時後重試。
+- **不會用壞資料蓋掉好資料**：上游回傳空資料、筆數少於原本一半、出現不認得的分級、座標不在臺灣範圍時，同步視為失敗並保留原有圖資；
+  換新時刪除與寫入在同一個交易內（圖資隨時可由官方重建，舊版直接刪除，不以 `is_deleted` 保留歷史版本）。只連 `*.gsmma.gov.tw`、`gis.liquid.net.tw`、`www.geologycloud.tw`，不跟隨轉址。
+- **查詢**：圖資載入記憶體後以座標比對（點在多邊形內、點到折線距離），每分鐘向資料庫確認一次版本，換版後自動重新載入。
+- **地圖**：`GET /v1/geo_hazards/active_fault_traces` 提供全部斷層跡給前端畫線；土壤液化潛勢的著色圖層直接使用官方圖磚，
+  網址樣板由 `GET /v1/geo_hazards/datasets` 的 `tileUrlTemplate` 提供（取自同步時解析到的圖資服務網址，官方改版後自動跟著換）。
+  這個網址會交給訪客的瀏覽器，所以只在主機是 `gis.liquid.net.tw` 時提供；官方若把圖磚搬到別台主機，要先更新
+  `official-source.util.ts` 的 `LIQUEFACTION_TILE_HOSTS`，在那之前地圖不顯示液化圖層，查詢不受影響。
+- **手動同步**：`npm run geo-hazard:sync`（立即確認一次，不必等到期）、`npm run geo-hazard:sync -- --force`（強制重寫）。同步狀態見 `GET /v1/geo_hazards/datasets`。
+- `GEO_HAZARD_SYNC_ENABLED=false` 可關閉自動同步（E2E 測試即如此）。目前以單一行程（pm2 單一 instance）為前提；
+  多個行程同時執行時資料不會寫壞（換新時有資料庫列鎖），只是各行程會各自向官方確認一次。
+- **限制**：官方的未調查區不落地，查不到即視為未調查區；座標四捨五入到小數 5 位（約 1 公尺）後縮成一個點、在地圖上畫不出來的斷層碎段不列入距離計算；「是否在斷層帶內」以斷層跡兩側各 150 公尺估算，
+  不是主管機關公告的活動斷層地質敏感區範圍；兩份圖資的精度都是二萬五千分之一，結果僅供參考。
 
 ## 本機開發
 
@@ -91,7 +122,7 @@ npm run test:cov        # unit + E2E 合併覆蓋率
 npm run lint && npm run typecheck
 ```
 
-E2E 測試會先跑全部 migration，Firebase 與 S3 以 mock 取代（token 格式 `valid:<uid>:<phone>`）。
+E2E 測試會先跑全部 migration，Firebase、S3 與官方圖資主機以 mock 取代（token 格式 `valid:<uid>:<phone>`），不會連外。
 
 ## CI / CD（GitHub Actions：`.github/workflows/ci.yml`）
 

@@ -4,7 +4,7 @@ module.exports = {
   rootDir: 'src',
   testRegex: '^(?!.*\\.e2e\\.spec\\.ts$).*\\.spec\\.ts$',
   transform: { '^.+\\.ts$': 'ts-jest' },
-  collectCoverageFrom: ['**/*.ts', '!**/*.spec.ts', '!**/test/**', '!main.ts', '!database/migrations/**', '!database/data-source.ts'],
+  collectCoverageFrom: ['**/*.ts', '!**/*.spec.ts', '!**/test/**', '!main.ts', '!scripts/**', '!database/migrations/**', '!database/data-source.ts'],
   coverageDirectory: '../coverage',
   testEnvironment: 'node',
   clearMocks: true,
